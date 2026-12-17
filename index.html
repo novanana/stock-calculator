@@ -99,6 +99,15 @@
       color: var(--text);
     }
 
+    /* 버튼 5개가 한 줄에 들어가는 줄: 글자 길이만큼만 차지하고 줄바꿈하지 않음 */
+    .tab-row.tab-row-dense .tab {
+      flex: 1 1 auto;
+      white-space: nowrap;
+      padding: 8px 1px;
+      font-size: 12px;
+      letter-spacing: -0.4px;
+    }
+
     /* ── Tab Content ── */
     .tab-content {
       display: none;
@@ -319,6 +328,9 @@
       background: var(--red-dim);
     }
 
+    /* 2-1 같은 단계 번호가 섞인 목록: 번호 배지를 모두 같은 너비로 맞춰 본문 시작 위치를 정렬 */
+    .info-list.steps .info-num { width: 36px; border-radius: 12px; }
+
     .info-num.orange {
       color: var(--orange);
       background: var(--orange-dim);
@@ -326,6 +338,18 @@
 
     .info-card.compact { padding: 14px 16px; align-items: center; }
     .section-label-note { color: var(--red); font-weight: 600; }
+
+    .info-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--green);
+      background: var(--green-dim);
+      vertical-align: 1px;
+    }
     .info-card.compact .info-title { margin-bottom: 0; font-weight: 500; line-height: 1.45; }
 
     .info-body { flex: 1; }
@@ -1662,14 +1686,15 @@
       <button class="tab" data-tab="watchlist">관심종목</button>
       <button class="tab" data-tab="monthly">월별유망주</button>
     </div>
-    <div class="tab-row">
+    <div class="tab-row tab-row-dense">
       <button class="tab active" data-tab="accum">매집비율</button>
       <button class="tab" data-tab="supply">수급맥점</button>
       <button class="tab" data-tab="event">이벤트변동성</button>
       <button class="tab" data-tab="volume">최소거래량</button>
+      <button class="tab" data-tab="pullback">눌림목매매</button>
     </div>
     <div class="tab-row">
-      <button class="tab" data-tab="pullback">눌림목매매</button>
+      <button class="tab" data-tab="buy">매수타이밍</button>
       <button class="tab" data-tab="sell">매도타이밍</button>
     </div>
     <div class="tab-row">
@@ -1905,6 +1930,73 @@
     </section>
 
     <!-- ───────── Tab 6: 매도타이밍 ───────── -->
+    <section id="tab-buy" class="tab-content">
+
+      <div class="section-label">시장이 회복 중인 신호</div>
+      <div class="info-list">
+        <div class="info-card compact">
+          <div class="info-num">1</div>
+          <div class="info-body">
+            <div class="info-title">셀링 클라이맥스</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-num">2</div>
+          <div class="info-body">
+            <div class="info-title">FTD <span class="info-tag">10~20% 소액 진입</span></div>
+            <div class="info-desc">시장 지수가 저점을 찍고 반등하기 시작한 날로부터 4~7거래일째에 거래량이 전일보다 크게 늘면서 지수가 1.7% 이상 상승하는 날</div>
+          </div>
+        </div>
+        <div class="info-card compact">
+          <div class="info-num">3</div>
+          <div class="info-body">
+            <div class="info-title">하락 추세선 상향 돌파 <span class="info-tag">40~50%</span></div>
+          </div>
+        </div>
+        <div class="info-card compact">
+          <div class="info-num">4</div>
+          <div class="info-body">
+            <div class="info-title">200일선 회복 <span class="info-tag">80~100%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">매수 타이밍</div>
+      <div class="info-list steps">
+        <div class="info-card compact">
+          <div class="info-num">1</div>
+          <div class="info-body">
+            <div class="info-title">코스피 지수 일봉 차트에서 지수가 50일선 위에 있는지, 50일선·200일선 기울기가 위쪽을 향하는지 확인</div>
+          </div>
+        </div>
+        <div class="info-card compact">
+          <div class="info-num">2-1</div>
+          <div class="info-body">
+            <div class="info-title">60일 기준 업종별 지수 확인 → 해당 업종에서 1등주 고르기</div>
+          </div>
+        </div>
+        <div class="info-card compact">
+          <div class="info-num">2-2</div>
+          <div class="info-body">
+            <div class="info-title">종목 차트와 지수 차트를 나란히 놓고 상대강도가 높은 종목 찾기</div>
+          </div>
+        </div>
+        <div class="info-card compact">
+          <div class="info-num">3</div>
+          <div class="info-body">
+            <div class="info-title">해당 종목을 관심종목(10~20개)으로 등록하고 수시로 관찰</div>
+          </div>
+        </div>
+        <div class="info-card compact">
+          <div class="info-num">4</div>
+          <div class="info-body">
+            <div class="info-title">조정 → 베이스 패턴 형성 → 돌파 대기 상태가 되면 평일에 예약매수 걸기</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
     <section id="tab-sell" class="tab-content">
 
       <div class="section-label">매도 타이밍</div>

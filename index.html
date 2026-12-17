@@ -1053,6 +1053,93 @@
 
     .trade-lot-actions button.trade-lot-del { color: var(--red); }
 
+    /* ── 보유일지 (매수 후 3일) ── */
+    .hold-log-toggle {
+      margin-top: 8px;
+      border: none;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .hold-log-toggle .hold-log-count { color: var(--text3); font-weight: 400; margin-left: 4px; }
+    .hold-log-toggle.done .hold-log-count { color: var(--green); }
+
+    .hold-log-panel { display: none; margin-top: 10px; }
+    .hold-log-panel.visible { display: flex; flex-direction: column; gap: 10px; }
+
+    .hold-day {
+      background: var(--surface2);
+      border-radius: 12px;
+      padding: 10px 12px 12px;
+    }
+
+    .hold-day-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .hold-day-title { font-size: 13px; font-weight: 700; }
+
+    .hold-day-date {
+      background: transparent;
+      border: none;
+      color: var(--text3);
+      font-size: 12px;
+      font-family: inherit;
+      color-scheme: dark;
+      text-align: right;
+    }
+
+    .hold-field { margin-top: 8px; }
+    .hold-field-label { display: block; font-size: 11px; color: var(--text3); margin-bottom: 5px; }
+
+    .hold-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .hold-chip {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text3);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 14px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .hold-chip.active {
+      border-color: var(--blue);
+      background: var(--blue-dim);
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    .hold-note {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 60px;
+      resize: vertical;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      line-height: 1.5;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    .hold-note::placeholder { color: var(--border); }
+
     .trade-lot-photos {
       display: flex;
       flex-wrap: wrap;
@@ -3747,6 +3834,7 @@
       let formPhotos = [];
       let currentMonthKey = null;
       const expandedSymbols = new Set();
+      const expandedHoldLogs = new Set(); // 보유일지 패널이 펼쳐진 매수 기록 id
 
       const formCard     = document.getElementById('tr_formCard');
       const addBtn       = document.getElementById('tr_addBtn');
@@ -3995,6 +4083,7 @@
               ${t.type === 'sell' ? `<div class="trade-lot-pnl ${t.pnl >= 0 ? 'pos' : 'neg'}">실현손익 ${t.pnl >= 0 ? '+' : ''}${toComma(t.pnl)}원${t.costBasis > 0 ? ` (${t.pnl >= 0 ? '+' : ''}${(t.pnl / t.costBasis * 100).toFixed(2)}%)` : ''}</div>` : ''}
               ${t.reason ? `<div class="trade-lot-reason">${escapeHtml(t.reason)}</div>` : ''}
               ${t.photos && t.photos.length ? `<div class="trade-lot-photos">${t.photos.map(src => `<img class="trade-lot-photo" src="${src}">`).join('')}</div>` : ''}
+              ${t.type === 'buy' ? renderHoldLog(t) : ''}
             </div>
             <div class="trade-lot-actions">
               <button type="button" class="trade-lot-edit" data-id="${t.id}">수정</button>
@@ -4017,6 +4106,133 @@
             <div class="trade-card-body">${lotsHtml}</div>
           </div>
         `;
+      }
+
+      /* ── 보유일지: 매수일 포함, 매수일 다음 평일 3일까지 종가 위치·거래량·종가 범위·나의 판단 기록 ── */
+      const HOLD_DAYS = 4; // 0: 매수일, 1~3: 매수 후 1~3일차
+      const HOLD_FIELDS = [
+        { key: 'closePos',   label: '종가 위치', options: ['매수가 위', '매수가', '매수가 아래'] },
+        { key: 'volume',     label: '거래량',   options: ['급증', '증가', '보통', '감소'] },
+        { key: 'closeRange', label: '종가 범위', options: ['위쪽마감', '중간', '아래쪽마감'] },
+      ];
+
+      // 매수일 기준 n번째 평일(주말 제외, 공휴일은 직접 수정)
+      function addWeekdays(dateStr, n) {
+        const d = new Date(dateStr + 'T00:00:00');
+        let added = 0;
+        while (added < n) {
+          d.setDate(d.getDate() + 1);
+          const w = d.getDay();
+          if (w !== 0 && w !== 6) added++;
+        }
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      }
+
+      function holdDay(t, i) {
+        return (t.holdingLog && t.holdingLog[i]) || {};
+      }
+
+      function isHoldDayFilled(day) {
+        return !!(day.closePos || day.volume || day.closeRange || (day.note && day.note.trim()));
+      }
+
+      function holdFilledCount(t) {
+        let n = 0;
+        for (let i = 0; i < HOLD_DAYS; i++) if (isHoldDayFilled(holdDay(t, i))) n++;
+        return n;
+      }
+
+      function renderHoldLog(t) {
+        const open = expandedHoldLogs.has(t.id);
+        const filled = holdFilledCount(t);
+        let days = '';
+        for (let i = 0; i < HOLD_DAYS; i++) {
+          const day = holdDay(t, i);
+          const date = day.date || addWeekdays(t.date, i);
+          const fields = HOLD_FIELDS.map(f => `
+            <div class="hold-field">
+              <span class="hold-field-label">${f.label}</span>
+              <div class="hold-chips">
+                ${f.options.map(o => `<button type="button" class="hold-chip${day[f.key] === o ? ' active' : ''}" data-id="${t.id}" data-day="${i}" data-field="${f.key}" data-value="${o}">${o}</button>`).join('')}
+              </div>
+            </div>`).join('');
+          days += `
+            <div class="hold-day">
+              <div class="hold-day-head">
+                <span class="hold-day-title">${i === 0 ? '매수일' : i + '일차'}</span>
+                <input type="date" class="hold-day-date" value="${date}" data-id="${t.id}" data-day="${i}">
+              </div>
+              ${fields}
+              <div class="hold-field">
+                <span class="hold-field-label">나의 판단</span>
+                <textarea class="hold-note" data-id="${t.id}" data-day="${i}" placeholder="오늘 흐름을 보고 어떻게 판단했는지 적어두세요">${escapeHtml(day.note || '')}</textarea>
+              </div>
+            </div>`;
+        }
+        return `
+          <button type="button" class="hold-log-toggle${filled === HOLD_DAYS ? ' done' : ''}" data-id="${t.id}">📓 보유일지<span class="hold-log-count">${filled}/${HOLD_DAYS}</span></button>
+          <div class="hold-log-panel${open ? ' visible' : ''}" data-id="${t.id}">${days}</div>`;
+      }
+
+      // 원본 trades 배열의 기록에 보유일지 값을 저장 (buildLedger는 사본을 쓰므로 id로 찾는다)
+      function setHoldValue(id, dayIdx, key, value) {
+        const t = trades.find(x => x.id === id);
+        if (!t) return null;
+        if (!Array.isArray(t.holdingLog)) t.holdingLog = [];
+        while (t.holdingLog.length < HOLD_DAYS) t.holdingLog.push({});
+        const day = t.holdingLog[dayIdx];
+        if (!day.date) day.date = addWeekdays(t.date, dayIdx);
+        const prev = day[key];
+        day[key] = value;
+        if (!saveTrades()) { day[key] = prev; return null; }
+        return t;
+      }
+
+      function refreshHoldToggle(t) {
+        const btn = listEl.querySelector(`.hold-log-toggle[data-id="${t.id}"]`);
+        if (!btn) return;
+        const filled = holdFilledCount(t);
+        btn.classList.toggle('done', filled === HOLD_DAYS);
+        btn.querySelector('.hold-log-count').textContent = `${filled}/${HOLD_DAYS}`;
+      }
+
+      function bindHoldLog() {
+        listEl.querySelectorAll('.hold-log-toggle').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            const panel = listEl.querySelector(`.hold-log-panel[data-id="${id}"]`);
+            if (expandedHoldLogs.has(id)) expandedHoldLogs.delete(id); else expandedHoldLogs.add(id);
+            panel.classList.toggle('visible', expandedHoldLogs.has(id));
+          });
+        });
+        listEl.querySelectorAll('.hold-chip').forEach(chip => {
+          chip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const { id, day, field, value } = chip.dataset;
+            const wasActive = chip.classList.contains('active');
+            const t = setHoldValue(id, Number(day), field, wasActive ? '' : value);
+            if (!t) return;
+            chip.parentElement.querySelectorAll('.hold-chip').forEach(c => c.classList.toggle('active', !wasActive && c === chip));
+            refreshHoldToggle(t);
+          });
+        });
+        listEl.querySelectorAll('.hold-day-date').forEach(input => {
+          input.addEventListener('change', () => {
+            if (!input.value) return;
+            setHoldValue(input.dataset.id, Number(input.dataset.day), 'date', input.value);
+          });
+        });
+        listEl.querySelectorAll('.hold-note').forEach(area => {
+          let timer = null;
+          const commit = () => {
+            clearTimeout(timer);
+            const t = setHoldValue(area.dataset.id, Number(area.dataset.day), 'note', area.value);
+            if (t) refreshHoldToggle(t);
+          };
+          area.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(commit, 500); });
+          area.addEventListener('blur', commit);
+        });
       }
 
       function renderMonthSummary(symbolMap) {
@@ -4150,6 +4366,8 @@
             render();
           });
         });
+
+        bindHoldLog();
       }
 
       /* ── Export / Import (backup) ── */

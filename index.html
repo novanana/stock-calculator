@@ -1457,6 +1457,58 @@
       margin-bottom: 14px;
     }
 
+    .trade-stoploss {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--text3);
+    }
+
+    .trade-stoploss strong { color: var(--red); font-weight: 700; }
+
+    .trade-stoploss-tag { color: var(--red); }
+
+    .watch-form-row {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .watch-form-row .input-item { border-bottom: none; min-width: 0; }
+    .watch-form-row .input-item:first-child { flex: 3; }
+    .watch-form-row .input-item:last-child { flex: 2; border-left: 1px solid var(--border); }
+
+    .watch-sector-badge {
+      flex-shrink: 0;
+      max-width: 40%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: var(--text);
+      background: var(--surface2);
+    }
+
+    .watch-reason {
+      margin: 0 16px 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface2);
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .watch-reason-label {
+      display: block;
+      font-size: 11px;
+      color: var(--text3);
+      margin-bottom: 3px;
+    }
+
     /* ── Monthly picks (월별유망주) ── */
     .month-pill-row {
       display: flex;
@@ -2150,6 +2202,7 @@
           </div>
           <input type="text" inputmode="decimal" id="tr_price" placeholder="0"
                  autocomplete="off" autocorrect="off" spellcheck="false">
+          <div class="trade-stoploss" id="tr_stopLoss" style="display:none;"></div>
         </div>
         <div class="input-item">
           <div class="input-label-row"><label for="tr_reason" id="tr_reasonLabel">매수 사유</label></div>
@@ -2199,18 +2252,33 @@
       </div>
 
       <div class="card watch-form-card" id="wl_formCard" style="display:none;">
+        <div class="watch-form-row">
+          <div class="input-item">
+            <div class="input-label-row"><label for="wl_symbol">종목명</label></div>
+            <input type="text" id="wl_symbol" autocomplete="off" autocorrect="off" spellcheck="false" readonly>
+          </div>
+          <div class="input-item">
+            <div class="input-label-row"><label for="wl_sector">업종</label></div>
+            <input type="text" id="wl_sector" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="예: 반도체">
+          </div>
+        </div>
         <div class="input-item">
-          <div class="input-label-row"><label for="wl_symbol">종목명</label></div>
-          <input type="text" id="wl_symbol" autocomplete="off" autocorrect="off" spellcheck="false" readonly>
+          <div class="input-label-row"><label for="wl_addedDate">관심종목 등록일</label></div>
+          <input type="date" id="wl_addedDate">
         </div>
         <div class="input-item">
           <div class="input-label-row"><label for="wl_alignDate">정배열 완성일</label></div>
           <input type="date" id="wl_alignDate">
         </div>
         <div class="input-item">
-          <div class="input-label-row"><label for="wl_opinion">나의 의견</label></div>
+          <div class="input-label-row"><label for="wl_reason">관심종목 등록 이유</label></div>
+          <textarea class="trade-reason-input" id="wl_reason" rows="3"
+                    placeholder="이 종목을 관심종목에 담은 이유를 적어두세요"></textarea>
+        </div>
+        <div class="input-item">
+          <div class="input-label-row"><label for="wl_opinion">현재 상태</label></div>
           <textarea class="trade-reason-input" id="wl_opinion" rows="4"
-                    placeholder="이 종목을 왜 관심있게 보는지, 앞으로 무엇을 확인해야 하는지 적어두세요"></textarea>
+                    placeholder="지금 주가·차트·실적 흐름이 어떤 상태인지, 앞으로 무엇을 확인해야 하는지 적어두세요"></textarea>
         </div>
         <div class="trade-form-actions">
           <button type="button" class="btn-ghost" id="wl_cancelBtn">취소</button>
@@ -2218,7 +2286,7 @@
         </div>
       </div>
 
-      <input type="text" class="trade-search" id="wl_search" placeholder="종목명 검색"
+      <input type="text" class="trade-search" id="wl_search" placeholder="종목명·업종 검색"
              autocomplete="off" autocorrect="off" spellcheck="false">
 
       <div class="watch-list" id="wl_list"></div>
@@ -3701,11 +3769,25 @@
       const lightbox      = document.getElementById('tr_lightbox');
       const lightboxImg   = document.getElementById('tr_lightboxImg');
 
+      const stopLossEl   = document.getElementById('tr_stopLoss');
+
+      // 매수가 대비 -7% 자동 손절가
+      const STOP_LOSS_RATE = 0.07;
+      function stopLossPrice(price) { return Math.round(price * (1 - STOP_LOSS_RATE)); }
+
+      function updateStopLoss() {
+        const price = parseNum(priceInput.value || '0');
+        if (formType !== 'buy' || !price) { stopLossEl.style.display = 'none'; return; }
+        stopLossEl.innerHTML = `손절가 (매수가 -7%) <strong>${toComma(stopLossPrice(price))}원</strong>`;
+        stopLossEl.style.display = '';
+      }
+
       function setFormType(type) {
         formType = type;
         typeBuyBtn.classList.toggle('active', type === 'buy');
         typeSellBtn.classList.toggle('active', type === 'sell');
         reasonLabel.textContent = type === 'buy' ? '매수 사유' : '매도 사유';
+        updateStopLoss();
       }
 
       function renderFormPhotos() {
@@ -3731,6 +3813,7 @@
         qtyInput.value    = trade ? toComma(trade.qty) : (prefill && prefill.qty ? toComma(prefill.qty) : '');
         priceInput.value  = trade ? toComma(trade.price) : (prefill && prefill.price ? toComma(prefill.price) : '');
         reasonInput.value = trade ? trade.reason : '';
+        updateStopLoss();
         formPhotos = trade && trade.photos ? [...trade.photos] : [];
         renderFormPhotos();
         formCard.style.display = '';
@@ -3754,6 +3837,7 @@
       typeBuyBtn.addEventListener('click', () => setFormType('buy'));
       typeSellBtn.addEventListener('click', () => setFormType('sell'));
       [qtyInput, priceInput].forEach(el => el.addEventListener('input', () => applyFormat(el)));
+      priceInput.addEventListener('input', updateStopLoss);
 
       photoBtn.addEventListener('click', () => photoInput.click());
       photoInput.addEventListener('change', async function () {
@@ -3890,7 +3974,10 @@
         } else if (qty <= 0 && lastSell) {
           statsHtml += `<span class="trade-date-tag sell">매도 ${lastSell.date}</span>`;
         }
-        if (qty > 0) statsHtml += `<span>보유 ${toComma(qty)}주 · 평단 ${toComma(avgCost)}원</span>`;
+        if (qty > 0) {
+          statsHtml += `<span>보유 ${toComma(qty)}주 · 평단 ${toComma(avgCost)}원</span>`;
+          statsHtml += `<span class="trade-stoploss-tag">손절가 ${toComma(stopLossPrice(avgCost))}원 (-7%)</span>`;
+        }
         if (hasSell) {
           const cls = monthPnl >= 0 ? 'pos' : 'neg';
           statsHtml += `<span class="trade-pnl ${cls}">이달 실현 ${monthPnl >= 0 ? '+' : ''}${toComma(monthPnl)}원</span>`;
@@ -4193,6 +4280,9 @@
       // readonly until focused: 브라우저가 이전에 입력했던 종목명들을 자동완성 드롭다운으로 띄우는 것을 막는다
       symbolInput.addEventListener('focus', () => symbolInput.removeAttribute('readonly'));
       const dateInput2  = document.getElementById('wl_alignDate');
+      const sectorInput = document.getElementById('wl_sector');
+      const addedDateInput = document.getElementById('wl_addedDate');
+      const reasonInput = document.getElementById('wl_reason');
       const opinionInput = document.getElementById('wl_opinion');
       const cancelBtn   = document.getElementById('wl_cancelBtn');
       const saveBtn     = document.getElementById('wl_saveBtn');
@@ -4205,6 +4295,9 @@
         symbolInput.setAttribute('readonly', '');
         symbolInput.value = entry ? entry.symbol : '';
         dateInput2.value  = entry ? (entry.alignDate || '') : '';
+        sectorInput.value = entry ? (entry.sector || '') : '';
+        addedDateInput.value = entry ? addedDateOf(entry) : todayStr();
+        reasonInput.value = entry ? (entry.reason || '') : '';
         opinionInput.value = entry ? (entry.opinion || '') : '';
         formCard.style.display = '';
         formCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -4226,6 +4319,9 @@
           const backup = { ...entry };
           entry.symbol = symbolInput.value.trim() || entry.symbol;
           entry.alignDate = dateInput2.value;
+          entry.sector = sectorInput.value.trim();
+          entry.addedDate = addedDateInput.value || addedDateOf(entry);
+          entry.reason = reasonInput.value.trim();
           entry.opinion = opinionInput.value.trim();
           if (!saveWatchlist()) { Object.assign(entry, backup); return; }
         } else {
@@ -4234,7 +4330,10 @@
           const entry = {
             id: makeId(),
             symbol,
+            sector: sectorInput.value.trim(),
+            addedDate: addedDateInput.value || todayStr(),
             alignDate: dateInput2.value,
+            reason: reasonInput.value.trim(),
             opinion: opinionInput.value.trim(),
             growthPrevText: '—', growthCurText: '—', deltaText: '—',
             growthPrevRaw: null, growthCurRaw: null, deltaRaw: null,
@@ -4325,6 +4424,11 @@
         return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       }
 
+      // 사용자가 지정한 등록일(addedDate)이 우선, 없으면 추가된 시각(addedAt) 기준
+      function addedDateOf(entry) {
+        return entry.addedDate || formatDate(entry.addedAt);
+      }
+
       function renderCard(entry) {
         const expanded = expandedIds.has(entry.id);
         const weeks = weeksElapsed(entry.alignDate);
@@ -4332,9 +4436,10 @@
         return `
           <div class="watch-card" data-id="${entry.id}">
             <div class="watch-card-head">
-              <div class="watch-card-date">${formatDate(entry.addedAt)}</div>
+              <div class="watch-card-date">등록일 ${addedDateOf(entry)}</div>
               <div class="watch-card-title-row">
                 <span class="watch-symbol">${escapeHtml(entry.symbol)}</span>
+                ${entry.sector ? `<span class="watch-sector-badge">${escapeHtml(entry.sector)}</span>` : ''}
                 ${weeks !== null ? `<span class="watch-weeks-badge">${weeks}주 경과</span>` : ''}
               </div>
               <div class="watch-card-sub">${entry.alignDate ? '정배열 완성일 ' + entry.alignDate : '정배열 완성일 미입력'}</div>
@@ -4353,7 +4458,8 @@
                 <span class="watch-stat-value ${signClass(entry.deltaRaw)}">${entry.deltaText}</span>
               </div>
             </div>
-            <div class="watch-opinion${entry.opinion ? '' : ' empty'}">${entry.opinion ? escapeHtml(entry.opinion) : '나의 의견이 아직 없어요'}</div>
+            ${entry.reason ? `<div class="watch-reason"><span class="watch-reason-label">등록 이유</span>${escapeHtml(entry.reason)}</div>` : ''}
+            <div class="watch-opinion${entry.opinion ? '' : ' empty'}">${entry.opinion ? escapeHtml(entry.opinion) : '현재 상태가 아직 없어요'}</div>
             <div class="watch-actions">
               ${(entry.snapshot || entry.compareSnapshot) ? `<button type="button" class="watch-snapshot-btn" data-id="${entry.id}">가치평가 ${expanded ? '접기' : '보기'}</button>` : ''}
               <button type="button" class="watch-edit-btn" data-id="${entry.id}">수정</button>
@@ -4368,8 +4474,9 @@
 
       function render() {
         const filtered = watchlist
-          .filter(w => !searchText || w.symbol.toLowerCase().includes(searchText))
-          .sort((a, b) => b.addedAt - a.addedAt);
+          .filter(w => !searchText || w.symbol.toLowerCase().includes(searchText)
+            || (w.sector || '').toLowerCase().includes(searchText))
+          .sort((a, b) => addedDateOf(b).localeCompare(addedDateOf(a)) || b.addedAt - a.addedAt);
 
         emptyEl.style.display = filtered.length ? 'none' : '';
         listEl.innerHTML = filtered.map(renderCard).join('');
@@ -4460,6 +4567,7 @@
           snapshot:       entry.snapshot,
           compareSnapshot: entry.compareSnapshot,
           addedAt: Date.now(),
+          addedDate: todayStr(),
         });
         if (!saveWatchlist()) { Object.assign(existing, backup); return; }
         goToWatchlistAndOpen(existing);
@@ -4521,7 +4629,10 @@
           const entry = {
             id: makeId(),
             symbol: companyName(finActiveCompany),
+            sector: '',
+            addedDate: todayStr(),
             alignDate: '',
+            reason: '',
             opinion: '',
             growthPrevText: txt(activeSet.opIncomeGrowth.prev.text),
             growthCurText:  txt(activeSet.opIncomeGrowth.cur.text),
